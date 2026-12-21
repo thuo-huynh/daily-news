@@ -1,0 +1,21 @@
+# Danh sách báo (RSS). Thêm/bớt báo ở đây.
+# region: gợi ý khu vực của báo (AI vẫn quyết định khu vực theo nơi sự kiện xảy ra).
+# topic: chỉ điền với feed chuyên một chủ đề (ví dụ feed thể thao).
+# Đường dẫn RSS chưa được kiểm chứng trên CI; feed nào lỗi sẽ bị bỏ qua và ghi vào log.
+sources:
+  - {name: VnExpress, url: "https://vnexpress.net/rss/tin-moi-nhat.rss", region: Việt Nam}
+  - {name: VnExpress Thể thao, url: "https://vnexpress.net/rss/the-thao.rss", region: Việt Nam, topic: Thể thao}
+  - {name: Tuổi Trẻ, url: "https://tuoitre.vn/rss/tin-moi-nhat.rss", region: Việt Nam}
+  - {name: Tuổi Trẻ Thể thao, url: "https://tuoitre.vn/rss/the-thao.rss", region: Việt Nam, topic: Thể thao}
+  - {name: VietnamPlus, url: "https://www.vietnamplus.vn/rss/home.rss", region: Việt Nam}
+  - {name: Dân Trí, url: "https://dantri.com.vn/rss/home.rss", region: Việt Nam}
+  - {name: NHK World, url: "https://www3.nhk.or.jp/nhkworld/en/news/feeds/", region: Nhật Bản}
+  - {name: Japan Times, url: "https://www.japantimes.co.jp/feed/", region: Nhật Bản}
+  - {name: Japan Times Sports, url: "https://www.japantimes.co.jp/sports/feed/", region: Nhật Bản, topic: Thể thao}
+  - {name: Kyodo News, url: "https://english.kyodonews.net/rss/news.xml", region: Nhật Bản}
+  - {name: BBC, url: "https://feeds.bbci.co.uk/news/world/rss.xml", region: Thế giới}
+  - {name: BBC Sport, url: "https://feeds.bbci.co.uk/sport/rss.xml", region: Thế giới, topic: Thể thao}
+  - {name: The Guardian, url: "https://www.theguardian.com/world/rss", region: Thế giới}
+  - {name: Al Jazeera, url: "https://www.aljazeera.com/xml/rss/all.xml", region: Thế giới}
+  - {name: The Verge, url: "https://www.theverge.com/rss/index.xml", region: Thế giới, topic: Công nghệ}
+  - {name: ESPN, url: "https://www.espn.com/espn/rss/news", region: Thế giới, topic: Thể thao}

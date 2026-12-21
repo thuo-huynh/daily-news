@@ -1,0 +1,54 @@
+name: Điểm tin sáng
+
+on:
+  schedule:
+    - cron: "30 22 * * *"   # 22:30 UTC = 5:30 sáng giờ Việt Nam (GitHub hay trễ 5-30 phút)
+  workflow_dispatch:
+
+concurrency:
+  group: daily-news
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - name: Tạo bản tin
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python -m daily_news
+      - name: Lưu bản tin vào repo
+        run: |
+          git config user.name "daily-news-bot"
+          git config user.email "daily-news-bot@users.noreply.github.com"
+          git add archive
+          git diff --cached --quiet || git commit -m "Bản tin $(date -u -d '+7 hours' +%F)"
+          git push
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
