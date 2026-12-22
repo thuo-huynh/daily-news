@@ -1,0 +1,26 @@
+timezone_offset_hours: 7        # giờ Việt Nam
+window_hours: 24                # chỉ lấy bài trong 24 giờ qua
+max_items_per_feed: 12
+llm:
+  # Có thể đổi tên model nếu Google ngừng model này. Thử lần lượt từng model.
+  models: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"]
+selection:
+  per_region: {"Việt Nam": 7, "Nhật Bản": 5, "Thế giới": 10}
+  per_topic: 3
+  xa_hoi_per_region: 2
+  one_minute: 5
+site_url: "https://thuo-huynh.github.io/daily-news/"
+weather:
+  - {name: "Hà Nội", lat: 21.03, lon: 105.85}
+  - {name: "TP. Hồ Chí Minh", lat: 10.82, lon: 106.63}
+  - {name: "Tokyo", lat: 35.68, lon: 139.69}
+market:
+  # provider: yahoo (symbol) | fx (pair) | none (chưa có nguồn đáng tin: hiện "chưa có số liệu")
+  - {key: sjc, label: "Vàng SJC (bán)", provider: none}
+  - {key: nhan, label: "Vàng nhẫn (bán)", provider: none}
+  - {key: gold, label: "Vàng thế giới", provider: yahoo, symbol: "GC=F", unit: "USD/oz", decimals: 1}
+  - {key: usdvnd, label: "USD/VND", provider: fx, pair: USDVND, decimals: 0}
+  - {key: jpyvnd, label: "JPY/VND", provider: fx, pair: JPYVND, decimals: 2}
+  - {key: vnindex, label: "VN-Index", provider: yahoo, symbol: "^VNINDEX", unit: "điểm", decimals: 2}
+  - {key: nikkei, label: "Nikkei 225", provider: yahoo, symbol: "^N225", unit: "điểm", decimals: 2}
+  - {key: xang, label: "Xăng RON 95", provider: none}
