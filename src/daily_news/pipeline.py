@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -43,7 +44,7 @@ def build_site(archive: Path, out: Path) -> None:
     (out / "archive.html").write_text(render.render_archive(dates), encoding="utf-8")
 
 
-def run(root: Path, now: datetime | None = None, dry_run: bool = False, http=requests, env=None) -> Edition:
+def run(root: Path, now: datetime | None = None, dry_run: bool = False, http=requests, env=None, sleep=time.sleep) -> Edition:
     env = os.environ if env is None else env
     now = now or datetime.now(timezone.utc)
     cfg = fetch.load_yaml(str(root / "config/settings.yml"))
@@ -62,8 +63,9 @@ def run(root: Path, now: datetime | None = None, dry_run: bool = False, http=req
     api_key = env.get("GEMINI_API_KEY", "")
     if articles and api_key:
         try:
-            data = llm.call_gemini(llm.build_prompt(articles, prev_titles), api_key, cfg["llm"]["models"], http)
+            data = llm.call_gemini(llm.build_prompt(articles, prev_titles), api_key, cfg["llm"]["models"], http, sleep)
             headline, parsed = select.parse_stories(data, articles)
+            parsed = select.drop_repeats(parsed, prev_titles)
             stories = select.select_stories(parsed, sel["per_region"], sel["per_topic"], sel["xa_hoi_per_region"])
         except Exception as exc:
             errors.append(f"AI: {type(exc).__name__}: {exc}")

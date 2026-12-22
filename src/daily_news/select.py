@@ -1,6 +1,31 @@
 from __future__ import annotations
 
+import re
+import unicodedata
+
 from .models import REGIONS, TOPICS, Article, Edition, Story
+
+_URL = re.compile(r"(?:https?://|www\.)\S+", re.I)
+_MD = re.compile(r"[\[\]()<>`*_|]")
+
+
+def sanitize(text: str) -> str:
+    """Bỏ link và ký tự định dạng trong chữ do AI viết: link chỉ được đến từ bài gốc."""
+    text = _URL.sub("", str(text))
+    text = _MD.sub("", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _norm(text: str) -> str:
+    text = unicodedata.normalize("NFKD", text.lower())
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return re.sub(r"[^a-z0-9]+", " ", text).strip()
+
+
+def drop_repeats(stories: list[Story], previous_titles: list[str]) -> list[Story]:
+    """Tin trùng tiêu đề với hôm qua mà AI không đánh dấu Cập nhật thì bỏ."""
+    seen = {_norm(t) for t in previous_titles}
+    return [s for s in stories if s.update or _norm(s.title) not in seen]
 
 
 def parse_stories(data: dict, articles: list[Article]) -> tuple[str, list[Story]]:
@@ -10,7 +35,7 @@ def parse_stories(data: dict, articles: list[Article]) -> tuple[str, list[Story]
     for raw in data.get("stories", []) if isinstance(data, dict) else []:
         try:
             region, topic = raw["region"], raw["topic"]
-            title, summary = str(raw["title"]).strip(), str(raw["summary"]).strip()
+            title, summary = sanitize(raw["title"]), sanitize(raw["summary"])
             ids = [i for i in raw["article_ids"] if i in by_id]
             importance = float(raw.get("importance", 5))
         except (KeyError, TypeError, ValueError):
@@ -37,7 +62,7 @@ def parse_stories(data: dict, articles: list[Article]) -> tuple[str, list[Story]
                 update=bool(raw.get("update", False)),
             )
         )
-    headline = str(data.get("headline", "")).strip()[:200] if isinstance(data, dict) else ""
+    headline = sanitize(data.get("headline", ""))[:200] if isinstance(data, dict) else ""
     return headline, stories
 
 
@@ -74,7 +99,7 @@ def fallback_stories(articles: list[Article], per_region: dict, per_topic: int) 
             Story(
                 region=a.region,
                 topic=a.topic or "Xã hội",
-                title=a.title,
+                title=sanitize(a.title),
                 summary="",
                 sources=[{"name": a.source, "url": a.link}],
                 score=1.0,

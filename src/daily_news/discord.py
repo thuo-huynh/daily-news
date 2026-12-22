@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 import requests
 
 from .models import REGIONS, Edition
@@ -46,7 +48,8 @@ def build_messages(ed: Edition, site_url: str) -> list[str]:
                 topic = t
             prefix = "Cập nhật: " if s.update else ""
             url = s.sources[0]["url"] if s.sources else site_url
-            lines.append(f"{n}. [{prefix}{s.title}](<{url}>)")
+            title = re.sub(r"[\[\]()<>`*_~|]", "", f"{prefix}{s.title}")
+            lines.append(f"{n}. [{title}](<{url}>)")
         if idx == len(REGIONS) - 1:
             lines += ["", f"Bản đầy đủ có tóm tắt: {site_url}"]
         msgs.extend(_chunks("\n".join(lines)))
