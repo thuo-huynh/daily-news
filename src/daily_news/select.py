@@ -10,7 +10,7 @@ _MD = re.compile(r"[\[\]()<>`*_|]")
 
 
 def sanitize(text: str) -> str:
-    """Bỏ link và ký tự định dạng trong chữ do AI viết: link chỉ được đến từ bài gốc."""
+    """Bỏ link và ký tự định dạng trong chữ lấy từ RSS: link chỉ được đến từ bài gốc."""
     text = _URL.sub("", str(text))
     text = _MD.sub("", text)
     return re.sub(r"\s+", " ", text).strip()
@@ -23,47 +23,74 @@ def _norm(text: str) -> str:
 
 
 def drop_repeats(stories: list[Story], previous_titles: list[str]) -> list[Story]:
-    """Tin trùng tiêu đề với hôm qua mà AI không đánh dấu Cập nhật thì bỏ."""
+    """Tin trùng tiêu đề với hôm qua thì bỏ, không đăng lại."""
     seen = {_norm(t) for t in previous_titles}
-    return [s for s in stories if s.update or _norm(s.title) not in seen]
+    return [s for s in stories if _norm(s.title) not in seen]
 
 
-def parse_stories(data: dict, articles: list[Article]) -> tuple[str, list[Story]]:
-    """Kiểm tra JSON của AI. Link luôn lấy từ bài gốc, không bao giờ từ AI."""
-    by_id = {a.id: a for a in articles}
-    stories: list[Story] = []
-    for raw in data.get("stories", []) if isinstance(data, dict) else []:
-        try:
-            region, topic = raw["region"], raw["topic"]
-            title, summary = sanitize(raw["title"]), sanitize(raw["summary"])
-            ids = [i for i in raw["article_ids"] if i in by_id]
-            importance = float(raw.get("importance", 5))
-        except (KeyError, TypeError, ValueError):
-            continue
-        if region not in REGIONS or topic not in TOPICS or not title or not ids:
-            continue
-        sources: list[dict] = []
-        names: set[str] = set()
-        for i in ids:
-            a = by_id[i]
-            if a.source not in names:
-                names.add(a.source)
-                sources.append({"name": a.source, "url": a.link})
-        importance = max(1.0, min(10.0, importance))
-        score = importance + 2 * (len(sources) - 1)
+_KEYWORDS = {
+    "Thể thao": ("bóng đá", "thể thao", "world cup", "sea games", "olympic", "v-league", "tennis", "football",
+                 "soccer", "premier league", "nba", "baseball", "marathon", "championship", "sports", "match",
+                 "tournament", "coach", "goal", "league"),
+    "Công nghệ": ("công nghệ", "trí tuệ nhân tạo", " ai ", "chip", "smartphone", "iphone", "apple", "google",
+                  "microsoft", "robot", "internet", "phần mềm", "an ninh mạng", "tech", "software", "cyber",
+                  "semiconductor", "startup", "openai"),
+    "Kinh tế": ("kinh tế", "giá ", "ngân hàng", "lãi suất", "chứng khoán", "xuất khẩu", "thuế", "doanh nghiệp",
+                "lạm phát", "gdp", "economy", "market", "stock", "bank", "inflation", "tariff", "trade", "yen",
+                "oil", "price", "billion", "business"),
+    "Chính trị": ("chính phủ", "quốc hội", "thủ tướng", "chủ tịch", "bầu cử", "ngoại giao", "đại sứ", "tổng thống",
+                  "government", "minister", "president", "election", "parliament", "diet", "war", "ceasefire",
+                  "sanction", "summit", "treaty", "military", "talks"),
+}
+
+
+def guess_topic(article: Article) -> str:
+    """Chủ đề: lấy theo feed chuyên đề nếu có, không thì đoán theo từ khoá trong tiêu đề; không đoán được thì Xã hội."""
+    if article.topic:
+        return article.topic
+    text = f" {article.title.lower()} "
+    for topic, words in _KEYWORDS.items():
+        if any(w in text for w in words):
+            return topic
+    return "Xã hội"
+
+
+def _tokens(text: str) -> frozenset[str]:
+    return frozenset(w for w in _norm(text).split() if len(w) > 2)
+
+
+def _similar(a: frozenset[str], b: frozenset[str]) -> bool:
+    if len(a) < 3 or len(b) < 3:
+        return a == b
+    return len(a & b) / len(a | b) >= 0.6
+
+
+def build_stories(articles: list[Article]) -> list[Story]:
+    """Gộp các bài cùng khu vực có tiêu đề gần giống nhau thành một Tin; nhiều báo cùng đưa thì điểm cao hơn."""
+    groups: list[tuple[frozenset[str], list[Article]]] = []
+    for a in articles:
+        tok = _tokens(a.title)
+        for gtok, members in groups:
+            if members[0].region == a.region and _similar(tok, gtok):
+                if all(m.source != a.source for m in members):
+                    members.append(a)
+                break
+        else:
+            groups.append((tok, [a]))
+    stories = []
+    for _, members in groups:
+        first = members[0]
         stories.append(
             Story(
-                region=region,
-                topic=topic,
-                title=title[:140],
-                summary=summary[:400],
-                sources=sources,
-                score=score,
-                update=bool(raw.get("update", False)),
+                region=first.region,
+                topic=guess_topic(first),
+                title=sanitize(first.title)[:140],
+                summary=sanitize(first.snippet)[:220],
+                sources=[{"name": m.source, "url": m.link} for m in members],
+                score=1.0 + 2 * (len(members) - 1),
             )
         )
-    headline = sanitize(data.get("headline", ""))[:200] if isinstance(data, dict) else ""
-    return headline, stories
+    return stories
 
 
 def select_stories(stories: list[Story], per_region: dict, per_topic: int, xa_hoi_per_region: int) -> list[Story]:
@@ -91,22 +118,5 @@ def pick_one_minute(stories: list[Story], n: int) -> list[int]:
     return sorted(order[:n])
 
 
-def fallback_stories(articles: list[Article], per_region: dict, per_topic: int) -> list[Story]:
-    """Khi AI lỗi: đăng tiêu đề gốc (chưa dịch) kèm link."""
-    stories = []
-    for a in articles:
-        stories.append(
-            Story(
-                region=a.region,
-                topic=a.topic or "Xã hội",
-                title=sanitize(a.title),
-                summary="",
-                sources=[{"name": a.source, "url": a.link}],
-                score=1.0,
-            )
-        )
-    return select_stories(stories, per_region, per_topic, xa_hoi_per_region=2)
-
-
-def make_edition(date: str, headline: str, stories: list[Story], one_minute_n: int, **kw) -> Edition:
-    return Edition(date=date, stories=stories, one_minute=pick_one_minute(stories, one_minute_n), headline=headline, **kw)
+def make_edition(date: str, stories: list[Story], one_minute_n: int, **kw) -> Edition:
+    return Edition(date=date, stories=stories, one_minute=pick_one_minute(stories, one_minute_n), **kw)

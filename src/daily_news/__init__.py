@@ -1,1 +1,1 @@
-"""Điểm tin sáng: bản tin hằng ngày Việt Nam, Nhật Bản, Thế giới."""
+__version__ = "0.1.0"

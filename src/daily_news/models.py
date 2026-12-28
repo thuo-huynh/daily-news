@@ -30,7 +30,9 @@ class Story:
     summary: str
     sources: list[dict]  # [{"name": ..., "url": ...}]
     score: float = 0.0
-    update: bool = False
+
+
+_STORY_FIELDS = {"region", "topic", "title", "summary", "sources", "score"}
 
 
 @dataclass
@@ -40,10 +42,8 @@ class Edition:
     date: str  # YYYY-MM-DD theo giờ Việt Nam
     stories: list[Story]
     one_minute: list[int]  # chỉ số trong `stories`
-    headline: str = ""
     market: list[dict] = field(default_factory=list)
     weather: list[dict] = field(default_factory=list)
-    degraded: bool = False
     notes: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
@@ -53,11 +53,9 @@ class Edition:
     def from_dict(d: dict) -> "Edition":
         return Edition(
             date=d["date"],
-            stories=[Story(**s) for s in d.get("stories", [])],
+            stories=[Story(**{k: v for k, v in s.items() if k in _STORY_FIELDS}) for s in d.get("stories", [])],
             one_minute=list(d.get("one_minute", [])),
-            headline=d.get("headline", ""),
             market=list(d.get("market", [])),
             weather=list(d.get("weather", [])),
-            degraded=bool(d.get("degraded", False)),
             notes=list(d.get("notes", [])),
         )

@@ -24,7 +24,7 @@ class Resp:
 
 
 class Http:
-    """Mọi báo trả về RSS mẫu, các API số liệu đều lỗi, không có Gemini key."""
+    """Mọi báo trả về RSS mẫu, các API số liệu đều lỗi."""
 
     def get(self, url, **kw):
         if "vnexpress.net/rss/tin-moi" in url:
@@ -35,15 +35,14 @@ class Http:
         raise AssertionError("không được gửi gì khi dry-run")
 
 
-def test_end_to_end_degraded_without_ai(tmp_path, capsys):
+def test_end_to_end(tmp_path, capsys):
     root = Path(__file__).resolve().parents[1]
     shutil.copytree(root / "config", tmp_path / "config")
     now = datetime(2026, 12, 21, 22, 30, tzinfo=timezone.utc)  # 5:30 sáng 22/12 giờ VN
     ed = pipeline.run(tmp_path, now=now, dry_run=True, http=Http(), env={})
-    assert ed.date == "2026-12-22" and ed.degraded
+    assert ed.date == "2026-12-22"
     assert [s.title for s in ed.stories] == ["Tin & thử"]  # tin cũ bị loại
     assert (tmp_path / "archive/2026-12-22.json").exists()
-    assert "Bản rút gọn" in (tmp_path / "archive/2026-12-22.md").read_text(encoding="utf-8")
     assert (tmp_path / "_site/index.html").exists() and (tmp_path / "_site/archive.html").exists()
     data = json.loads((tmp_path / "archive/2026-12-22.json").read_text(encoding="utf-8"))
     assert all(m["value"] == "chưa có số liệu" for m in data["market"])
