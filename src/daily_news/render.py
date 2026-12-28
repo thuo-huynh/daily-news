@@ -3,6 +3,7 @@ from __future__ import annotations
 import html
 from datetime import date as _date
 
+from . import __version__
 from .models import REGIONS, TOPICS, Edition, Story
 
 WEEKDAYS = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"]
@@ -34,16 +35,8 @@ def _safe_url(url: str) -> str:
     return url if url.startswith(("http://", "https://")) else "#"
 
 
-def _label(s: Story) -> str:
-    return "Cập nhật: " if s.update else ""
-
-
 def render_markdown(ed: Edition) -> str:
     out = [f"# {title_line(ed)}", "", meta_line(ed), ""]
-    if ed.degraded:
-        out += ["> **Bản rút gọn:** AI không dùng được sáng nay nên tiêu đề dưới đây là bản gốc, chưa dịch.", ""]
-    if ed.headline:
-        out += [f"> **Hôm nay trong một dòng:** {ed.headline}", ""]
     if ed.weather:
         out += ["## Thời tiết sáng nay", ""]
         for w in ed.weather:
@@ -60,7 +53,7 @@ def render_markdown(ed: Edition) -> str:
         out += ["## Đọc trong 1 phút", ""]
         for i in ed.one_minute:
             s = ed.stories[i]
-            out.append(f"{nums[id(s)]}. **{_label(s)}{s.title}** ({s.region} · {s.topic})")
+            out.append(f"{nums[id(s)]}. **{s.title}** ({s.region} · {s.topic})")
         out.append("")
     region = topic = None
     for r, t, n, s in numbered(ed):
@@ -70,7 +63,7 @@ def render_markdown(ed: Edition) -> str:
         if t != topic:
             out += [f"### {t}", ""]
             topic = t
-        out.append(f"**{n}. {_label(s)}{s.title}**")
+        out.append(f"**{n}. {s.title}**")
         if s.summary:
             out.append(s.summary)
         out.append(" · ".join(f"[{x['name']}]({_safe_url(x['url'])})" for x in s.sources))
@@ -107,10 +100,6 @@ def _page(title: str, body: str) -> str:
 
 def render_html(ed: Edition, prev_date: str | None = None, next_date: str | None = None) -> str:
     b = [f"<h1>{_e(title_line(ed))}</h1>", f'<p class="muted">{_e(meta_line(ed))}</p>']
-    if ed.degraded:
-        b.append('<p class="quote"><b>Bản rút gọn:</b> AI không dùng được sáng nay nên tiêu đề là bản gốc, chưa dịch.</p>')
-    if ed.headline:
-        b.append(f'<p class="quote"><b>Hôm nay trong một dòng:</b> {_e(ed.headline)}</p>')
     b.append('<div class="box">')
     if ed.weather:
         b.append('<p class="muted"><b>Thời tiết sáng nay</b></p><div class="grid">')
@@ -134,7 +123,7 @@ def render_html(ed: Edition, prev_date: str | None = None, next_date: str | None
         for i in ed.one_minute:
             s = ed.stories[i]
             b.append(
-                f'<li value="{nums[id(s)]}"><b>{_e(_label(s) + s.title)}</b> '
+                f'<li value="{nums[id(s)]}"><b>{_e(s.title)}</b> '
                 f'<span class="muted">({_e(s.region)} · {_e(s.topic)})</span></li>'
             )
         b.append("</ol>")
@@ -146,7 +135,7 @@ def render_html(ed: Edition, prev_date: str | None = None, next_date: str | None
         if t != topic:
             b.append(f"<h3>{_e(t)}</h3>")
             topic = t
-        b.append(f"<h4>{n}. {_e(_label(s) + s.title)}</h4>")
+        b.append(f"<h4>{n}. {_e(s.title)}</h4>")
         if s.summary:
             b.append(f"<p>{_e(s.summary)}</p>")
         links = " · ".join(f'<a href="{_e(_safe_url(x["url"]))}" rel="noopener">{_e(x["name"])}</a>' for x in s.sources)
@@ -158,7 +147,7 @@ def render_html(ed: Edition, prev_date: str | None = None, next_date: str | None
     if next_date:
         nav.append(f'<a href="{_e(next_date)}.html">{_e(next_date)} →</a>')
     b.append(f'<p class="muted" style="margin-top:32px">{" · ".join(nav)}</p>')
-    b.append('<p class="muted">Tổng hợp tự động mỗi sáng. Tóm tắt do AI viết, bấm tên báo để đọc bài gốc.</p>')
+    b.append(f'<p class="muted">Tổng hợp tự động mỗi sáng từ RSS của các báo (v{__version__}). Tiêu đề và đoạn trích giữ nguyên ngôn ngữ gốc, bấm tên báo để đọc bài gốc.</p>')
     return _page(title_line(ed), "".join(b))
 
 

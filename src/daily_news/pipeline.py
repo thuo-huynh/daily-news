@@ -9,7 +9,7 @@ from pathlib import Path
 
 import requests
 
-from . import discord, fetch, llm, market, render, select, weather
+from . import discord, fetch, market, render, select, weather
 from .models import Edition
 
 
@@ -59,29 +59,17 @@ def run(root: Path, now: datetime | None = None, dry_run: bool = False, http=req
     prev_titles = [s.title for s in prev.stories] if prev else []
     prev_raw = {m["key"]: m["raw"] for m in prev.market if m.get("raw") is not None} if prev else {}
 
-    headline, stories, degraded = "", [], False
-    api_key = env.get("GEMINI_API_KEY", "")
-    if articles and api_key:
-        try:
-            data = llm.call_gemini(llm.build_prompt(articles, prev_titles), api_key, cfg["llm"]["models"], http, sleep)
-            headline, parsed = select.parse_stories(data, articles)
-            parsed = select.drop_repeats(parsed, prev_titles)
-            stories = select.select_stories(parsed, sel["per_region"], sel["per_topic"], sel["xa_hoi_per_region"])
-        except Exception as exc:
-            errors.append(f"AI: {type(exc).__name__}: {exc}")
-    elif articles:
-        errors.append("AI: thiếu GEMINI_API_KEY")
-    if not stories and articles:
-        degraded = True
-        stories = select.fallback_stories(articles, sel["per_region"], sel["per_topic"])
+    stories = select.select_stories(
+        select.drop_repeats(select.build_stories(articles), prev_titles),
+        sel["per_region"], sel["per_topic"], sel["xa_hoi_per_region"],
+    )
 
     market_cells, m_err = market.fetch_market(cfg["market"], prev_raw, http)
     weather_cells, w_err = weather.fetch_weather(cfg["weather"], http)
     errors += m_err + w_err
 
     ed = select.make_edition(
-        today, headline, stories, sel["one_minute"],
-        market=market_cells, weather=weather_cells, degraded=degraded,
+        today, stories, sel["one_minute"], market=market_cells, weather=weather_cells,
     )
     if errors:
         ed.notes.append("Một số nguồn lỗi sáng nay: " + "; ".join(e.split(":")[0] for e in errors))

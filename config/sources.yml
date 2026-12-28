@@ -1,6 +1,6 @@
 # Danh sách báo (RSS). Thêm/bớt báo ở đây.
-# region: gợi ý khu vực của báo (AI vẫn quyết định khu vực theo nơi sự kiện xảy ra).
-# topic: chỉ điền với feed chuyên một chủ đề (ví dụ feed thể thao).
+# region: khu vực của báo (Việt Nam, Nhật Bản hoặc Thế giới).
+# topic: chỉ điền với feed chuyên một chủ đề; không điền thì chủ đề được đoán theo từ khoá trong tiêu đề (ví dụ feed thể thao).
 # Đường dẫn RSS chưa được kiểm chứng trên CI; feed nào lỗi sẽ bị bỏ qua và ghi vào log.
 sources:
   - {name: VnExpress, url: "https://vnexpress.net/rss/tin-moi-nhat.rss", region: Việt Nam}

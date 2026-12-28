@@ -40,7 +40,7 @@ class Resp:
 
 
 class World:
-    """Thế giới giả: hai báo, Gemini, Discord, API số liệu."""
+    """Thế giới giả: hai báo, Discord, API số liệu."""
 
     def __init__(self):
         self.feeds = {
@@ -51,11 +51,6 @@ class World:
             ),
             "https://b.test/rss": rss(("Tin B1", "https://b.test/1", "mô tả ba", RECENT)),
         }
-        self.gemini = {"headline": "Một dòng", "stories": [
-            {"article_ids": [1, 3], "region": "Việt Nam", "topic": "Kinh tế", "title": "Tin kinh tế VN", "summary": "Tóm tắt một.", "importance": 8},
-            {"article_ids": [2], "region": "Thế giới", "topic": "Chính trị", "title": "Tin thế giới", "summary": "Tóm tắt hai.", "importance": 6},
-        ]}
-        self.gemini_raw = None  # nếu đặt, trả nguyên văn chuỗi này
         self.numbers_ok = True
         self.discord_down = False
         self.discord_posts = []
@@ -78,9 +73,6 @@ class World:
         raise RuntimeError("offline " + url)
 
     def post(self, url, **kw):
-        if "generativelanguage" in url:
-            text = self.gemini_raw if self.gemini_raw is not None else json.dumps(self.gemini)
-            return Resp(data={"candidates": [{"content": {"parts": [{"text": text}]}}]})
         if url == WEBHOOK:
             if self.discord_down:
                 raise RuntimeError(f"down {url}")
@@ -99,11 +91,11 @@ def repo(tmp_path):
     return tmp_path
 
 
-ENV = {"GEMINI_API_KEY": "KEY-SECRET", "DISCORD_WEBHOOK_URL": WEBHOOK}
+ENV = {"DISCORD_WEBHOOK_URL": WEBHOOK}
 
 
 def go(repo, world, env=ENV, now=NOW):
-    return pipeline.run(repo, now=now, http=world, env=dict(env), sleep=lambda s: None)
+    return pipeline.run(repo, now=now, http=world, env=dict(env))
 
 
 def outputs(repo, date="2026-12-22"):
@@ -117,60 +109,33 @@ def test_normal_run_publishes_everywhere(repo):
     w = World()
     ed = go(repo, w)
     md, page = outputs(repo)
-    assert ed.date == "2026-12-22" and not ed.degraded  # 22:30 UTC là sáng ngày hôm sau giờ Việt Nam
-    assert "**1. Tin kinh tế VN**" in md and "**2. Tin thế giới**" in md
-    assert "[Báo A](https://a.test/1)" in md and "[Báo B](https://b.test/1)" in md  # hai báo cùng đưa
-    assert "Một dòng" in page and "18°C" in page and "Hà Nội" in page
+    assert ed.date == "2026-12-22"  # 22:30 UTC là sáng ngày hôm sau giờ Việt Nam
+    assert "Tin A1" in md and "Tin B1" in md and "Tin cũ" not in md
+    assert "[Báo A](https://a.test/1)" in md and "[Báo B](https://b.test/1)" in md
+    assert "mô tả một" in md  # đoạn trích của báo làm tóm tắt
+    assert "18°C" in page and "Hà Nội" in page
     assert len(w.discord_posts) == 3
     assert w.discord_posts[0]["allowed_mentions"] == {"parse": []}
-    assert "Tin kinh tế VN" in w.discord_posts[0]["content"]
+    assert "Tin A1" in w.discord_posts[0]["content"]
     assert "https://thuo-huynh.github.io/daily-news/" in w.discord_posts[-1]["content"]
 
 
-def test_ai_returns_garbage_gives_degraded_edition(repo):
+def test_same_event_from_two_papers_becomes_one_story(repo):
     w = World()
-    w.gemini_raw = "không phải json"
+    w.feeds["https://a.test/rss"] = rss(("Giá vàng trong nước tăng mạnh sáng nay", "https://a.test/g", "", RECENT))
+    w.feeds["https://b.test/rss"] = rss(("Giá vàng trong nước tăng mạnh", "https://b.test/g", "", RECENT))
+    (repo / "config/sources.yml").write_text(yaml.safe_dump({"sources": [
+        {"name": "Báo A", "url": "https://a.test/rss", "region": "Việt Nam"},
+        {"name": "Báo B", "url": "https://b.test/rss", "region": "Việt Nam"},
+    ]}, allow_unicode=True), encoding="utf-8")
     ed = go(repo, w)
-    md, page = outputs(repo)
-    assert ed.degraded and "Bản rút gọn" in md and "Bản rút gọn" in page
-    assert "Tin A1" in md and "Tin cũ" not in md
-
-
-def test_missing_key_gives_degraded_edition(repo):
-    ed = go(repo, World(), env={})
-    assert ed.degraded and "Tin A1" in outputs(repo)[0]
-
-
-def test_invalid_region_topic_and_ids_are_dropped(repo):
-    w = World()
-    w.gemini["stories"] += [
-        {"article_ids": [1], "region": "Sao Hỏa", "topic": "Kinh tế", "title": "Sai khu vực", "summary": "s"},
-        {"article_ids": [1], "region": "Việt Nam", "topic": "Ẩm thực", "title": "Sai chủ đề", "summary": "s"},
-        {"article_ids": [99], "region": "Việt Nam", "topic": "Kinh tế", "title": "Sai id", "summary": "s"},
-    ]
-    go(repo, w)
-    md, page = outputs(repo)
-    assert "Sai khu vực" not in md and "Sai chủ đề" not in md and "Sai id" not in md
-
-
-def test_ai_cannot_inject_links(repo):
-    w = World()
-    w.gemini["stories"][0]["title"] = "Tin [bấm đây](https://evil.test/x) hay https://evil2.test"
-    w.gemini["stories"][0]["summary"] = "Xem www.evil3.test và <a href='https://evil4.test'>đây</a>"
-    w.gemini["headline"] = "Đọc https://evil5.test"
-    w.gemini["stories"][0]["url"] = "https://evil6.test"
-    go(repo, w)
-    md, page = outputs(repo)
-    everything = md + page + "\n".join(p["content"] for p in w.discord_posts)
-    for bad in ("evil.test", "evil2", "evil3", "evil4", "evil5", "evil6"):
-        assert bad not in everything
+    assert len(ed.stories) == 1 and len(ed.stories[0].sources) == 2
 
 
 def test_feed_html_never_becomes_live_markup(repo):
     w = World()
     # &lt; trong RSS được giải mã thành ký tự "<" thật: trang phải thoát lại
     w.feeds["https://a.test/rss"] = rss(("&lt;script&gt;alert(1)&lt;/script&gt; Tin", "https://a.test/s", "&lt;img src=x onerror=alert(1)&gt;", RECENT))
-    w.gemini_raw = "hỏng"  # bản rút gọn dùng tiêu đề gốc của báo
     go(repo, w)
     md, page = outputs(repo)
     assert "<script>" not in page and "<img" not in page and "onerror" not in page
@@ -211,20 +176,17 @@ def test_market_numbers_use_vietnamese_format_and_change(repo):
     assert cells["sjc"]["value"] == "chưa có số liệu"  # chưa có nguồn: không đoán
 
 
-def test_repeat_of_yesterday_is_dropped_unless_updated(repo):
+def test_repeat_of_yesterday_is_dropped(repo):
     w = World()
     go(repo, w, now=datetime(2026, 12, 20, 22, 30, tzinfo=timezone.utc))  # bản tin 2026-12-21
-    # hôm sau: AI đưa lại tin kinh tế VN (không cập nhật) và tin thế giới (có cập nhật)
-    w.gemini["stories"][1]["update"] = True
+    w.feeds["https://a.test/rss"] = rss(("Tin A1", "https://a.test/1", "", RECENT), ("Tin mới", "https://a.test/n", "", RECENT))
     go(repo, w)
     md, _ = outputs(repo)
-    assert "Tin kinh tế VN" not in md
-    assert "Cập nhật: Tin thế giới" in md
-    assert "Cập nhật: Tin thế giới" in "\n".join(p["content"] for p in w.discord_posts)
+    assert "Tin A1" not in md and "Tin mới" in md
 
 
 def test_no_previous_edition_runs_normally(repo):
-    assert "Tin kinh tế VN" in (go(repo, World()) and outputs(repo)[0])
+    assert "Tin A1" in (go(repo, World()) and outputs(repo)[0])
 
 
 def test_discord_down_still_publishes_and_never_leaks_webhook(repo, capsys):
@@ -233,33 +195,30 @@ def test_discord_down_still_publishes_and_never_leaks_webhook(repo, capsys):
     go(repo, w)
     assert (repo / "_site/index.html").exists() and (repo / "archive/2026-12-22.md").exists()
     err = capsys.readouterr().err
-    assert "SECRET-TOKEN" not in err and "KEY-SECRET" not in err
+    assert "SECRET-TOKEN" not in err
 
 
 def test_discord_messages_never_exceed_limit(repo):
     w = World()
-    w.gemini["stories"] = [
-        {"article_ids": [1], "region": "Việt Nam", "topic": "Kinh tế", "title": "T" * 100 + str(i), "summary": "s", "importance": 5}
-        for i in range(30)
-    ]
+    w.feeds["https://a.test/rss"] = rss(*[(f"{'T' * 100} tin{i}", f"https://a.test/{i}", "", RECENT) for i in range(30)])
     sel = yaml.safe_load((repo / "config/settings.yml").read_text(encoding="utf-8"))
     sel["selection"]["per_region"]["Việt Nam"] = 30
     sel["selection"]["per_topic"] = 30
+    sel["selection"]["xa_hoi_per_region"] = 30
+    sel["max_items_per_feed"] = 30
     (repo / "config/settings.yml").write_text(yaml.safe_dump(sel, allow_unicode=True), encoding="utf-8")
     go(repo, w)
-    assert w.discord_posts and all(len(p["content"]) <= 2000 for p in w.discord_posts)
+    assert len(w.discord_posts) > 3 and all(len(p["content"]) <= 2000 for p in w.discord_posts)
 
 
 def test_rerun_same_day_overwrites(repo):
     w = World()
     go(repo, w)
-    w.gemini["headline"] = "Dòng mới"
     go(repo, w)
     assert len(list((repo / "archive").glob("*.json"))) == 1
-    assert "Dòng mới" in outputs(repo)[1]
 
 
 def test_dry_run_sends_nothing(repo):
     w = World()
-    pipeline.run(repo, now=NOW, dry_run=True, http=w, env=dict(ENV), sleep=lambda s: None)
+    pipeline.run(repo, now=NOW, dry_run=True, http=w, env=dict(ENV))
     assert w.discord_posts == []

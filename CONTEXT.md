@@ -9,7 +9,7 @@ Một bài viết của một báo. Là nguyên liệu đầu vào, không bao g
 _Avoid_: tin, article
 
 **Tin**:
-Một sự kiện, gộp từ một hay nhiều **Bài** của nhiều báo cùng nói về nó. Là một mục đánh số trong **Bản tin**.
+Một sự kiện, gộp từ một hay nhiều **Bài** có tiêu đề gần giống nhau của nhiều báo cùng khu vực. Tiêu đề và tóm tắt giữ ngôn ngữ gốc của báo. Là một mục đánh số trong **Bản tin**.
 _Avoid_: bài, news item
 
 **Bản tin**:
@@ -17,24 +17,21 @@ Tờ điểm tin của một ngày (ví dụ bản tin ngày 21/12), gồm kho�
 _Avoid_: số báo, digest, edition
 
 **Khu vực**:
-Một trong ba: Việt Nam, Nhật Bản, Thế giới. Một **Tin** thuộc đúng một khu vực, xác định theo nơi sự kiện xảy ra hoặc tác động chính, không theo báo đăng.
+Một trong ba: Việt Nam, Nhật Bản, Thế giới. Một **Tin** thuộc đúng một khu vực, lấy theo khu vực của báo trong `config/sources.yml` (không có AI để xét nơi sự kiện xảy ra).
 _Avoid_: vùng, nguồn
 
 **Chủ đề**:
-Một trong bốn: Kinh tế, Chính trị, Công nghệ, Thể thao; thêm Xã hội chỉ khi có tin thật sự lớn (tối đa 2 **Tin** mỗi **Khu vực**).
+Một trong bốn: Kinh tế, Chính trị, Công nghệ, Thể thao; lấy theo feed chuyên đề hoặc đoán theo từ khoá trong tiêu đề; không đoán được thì Xã hội (tối đa 2 **Tin** mỗi **Khu vực**).
 _Avoid_: chuyên mục, danh mục
 
 **Đọc trong 1 phút**:
 5 **Tin** điểm cao nhất toàn **Bản tin**, đặt ở đầu trang.
 
 **Thị trường**:
-Khung số liệu (vàng, tỷ giá, chỉ số chứng khoán, xăng) lấy trực tiếp bằng code, không qua AI. Không phải **Tin**.
+Khung số liệu (vàng, tỷ giá, chỉ số chứng khoán, xăng) lấy trực tiếp bằng code từ API công khai. Không phải **Tin**.
 
 **Thời tiết**:
 Khung số liệu thời tiết của các thành phố đã chọn. Không phải **Tin**.
-
-**Cập nhật**:
-Nhãn gắn trước một **Tin** kéo dài nhiều ngày khi nó có diễn biến mới. Không có diễn biến mới thì không đăng lại.
 
 ## Relationships
 

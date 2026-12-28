@@ -1,9 +1,6 @@
 timezone_offset_hours: 7        # giờ Việt Nam
 window_hours: 24                # chỉ lấy bài trong 24 giờ qua
 max_items_per_feed: 12
-llm:
-  # Có thể đổi tên model nếu Google ngừng model này. Thử lần lượt từng model.
-  models: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"]
 selection:
   per_region: {"Việt Nam": 7, "Nhật Bản": 5, "Thế giới": 10}
   per_topic: 3
